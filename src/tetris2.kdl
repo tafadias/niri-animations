@@ -1,0 +1,227 @@
+animations {
+    window-open {
+        duration-ms 1200
+        curve "ease-out-cubic"
+        custom-shader r"
+            
+            vec2 get_piece_info(float x, float y) {
+                int cx = int(floor(x / 4.0));
+                int cy = int(floor(y / 4.0));
+                int lx = int(mod(x, 4.0));
+                int ly = int(mod(y, 4.0));
+                
+                float hash = fract(sin(float(cx) * 13.0 + float(cy) * 37.0) * 43758.5);
+                int pat = int(mod(floor(hash * 4.0), 4.0));
+                int pid = 0;
+                
+                
+                if (pat == 0) { 
+                    if (ly == 2) pid = 2;
+                    else if (ly == 3) pid = 3;
+                    else if (lx < 2) pid = 0;
+                    else pid = 1;
+                } else if (pat == 1) { 
+                    if (ly < 2) {
+                        if (ly == 0 && lx < 3) pid = 0;
+                        else if (ly == 1 && lx == 0) pid = 0;
+                        else pid = 1;
+                    } else {
+                        if (ly == 2 && lx < 3) pid = 2;
+                        else if (ly == 3 && lx == 0) pid = 2;
+                        else pid = 3;
+                    }
+                } else if (pat == 2) { 
+                    if (ly == 0) { if (lx < 3) pid=0; else pid=1; }
+                    else if (ly == 1) { if (lx == 0) pid=2; else if (lx == 1) pid=0; else pid=1; }
+                    else if (ly == 2) { if (lx < 2) pid=2; else if (lx == 2) pid=3; else pid=1; }
+                    else { if (lx == 0) pid=2; else pid=3; }
+                } else { 
+                    if (ly < 2) { if (lx < 2) pid=0; else pid=1; }
+                    else { if (lx < 2) pid=2; else pid=3; }
+                }
+                
+                float global_id = float(cx) * 100.0 + float(cy) * 10.0 + float(pid);
+                float cid = mod(floor(fract(sin(global_id * 12.9898) * 43758.5) * 7.0), 7.0);
+                
+                return vec2(global_id, cid); 
+            }
+
+            vec4 open_color(vec3 coords_geo, vec3 size_geo) {
+                vec2 uv = coords_geo.xy;
+                
+                if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+                    return vec4(0.0);
+                }
+
+                float p = niri_clamped_progress;
+                if (p > 0.99) {
+                    return texture2D(niri_tex, (niri_geo_to_tex * vec3(uv, 1.0)).st);
+                }
+
+                vec2 grid = vec2(16.0, 24.0);
+                float cx = floor(uv.x * grid.x);
+                vec4 out_color = vec4(0.0);
+
+                
+                for (int i = 0; i < 24; i++) {
+                    float orig_y = float(i);
+                    vec2 info = get_piece_info(cx, orig_y);
+                    float global_id = info.x;
+                    float cid = info.y;
+                    
+                    float hash_val = fract(sin(global_id * 31.7) * 43758.5);
+                    float cy = floor(orig_y / 4.0);
+                    
+                    
+                    float target_p = 1.0 - (cy / 6.0);
+                    target_p = clamp(target_p * 0.7 + hash_val * 0.3, 0.0, 1.0);
+                    
+                    float fall_dist = max(0.0, target_p - p) * 2.0;
+                    float block_y_start = (orig_y / grid.y) - fall_dist;
+                    float block_y_end = block_y_start + (1.0 / grid.y);
+                    
+                    if (uv.y >= block_y_start && uv.y < block_y_end) {
+                        float border = 0.06;
+                        vec2 cell_uv = vec2(fract(uv.x * grid.x), (uv.y - block_y_start) * grid.y);
+                        
+                        vec3 t_color;
+                        if (cid == 0.0) t_color = vec3(0.0, 0.8, 1.0); 
+                        else if (cid == 1.0) t_color = vec3(0.1, 0.2, 1.0); 
+                        else if (cid == 2.0) t_color = vec3(1.0, 0.5, 0.0); 
+                        else if (cid == 3.0) t_color = vec3(1.0, 0.8, 0.0); 
+                        else if (cid == 4.0) t_color = vec3(0.2, 0.9, 0.2); 
+                        else if (cid == 5.0) t_color = vec3(0.6, 0.0, 0.8); 
+                        else t_color = vec3(0.9, 0.1, 0.1); 
+                        
+                        
+                        if (cell_uv.x < border*2.0 || cell_uv.y < border*2.0) t_color += 0.2;
+                        if (cell_uv.x > 1.0-border*2.0 || cell_uv.y > 1.0-border*2.0) t_color -= 0.2;
+                        
+                        vec4 real_color = texture2D(niri_tex, (niri_geo_to_tex * vec3(uv, 1.0)).st);
+                        
+                        if (p > target_p) {
+                            float merge = smoothstep(0.0, 0.1, p - target_p);
+                            out_color = mix(vec4(t_color, 1.0), real_color, merge);
+                        } else {
+                            out_color = vec4(t_color, 1.0);
+                        }
+                        break;
+                    }
+                }
+                
+                return out_color;
+            }
+        "
+    }
+
+    window-close {
+        duration-ms 1200
+        curve "ease-out-cubic"
+        custom-shader r"
+            vec2 get_piece_info(float x, float y) {
+                int cx = int(floor(x / 4.0));
+                int cy = int(floor(y / 4.0));
+                int lx = int(mod(x, 4.0));
+                int ly = int(mod(y, 4.0));
+                
+                float hash = fract(sin(float(cx) * 13.0 + float(cy) * 37.0) * 43758.5);
+                int pat = int(mod(floor(hash * 4.0), 4.0));
+                int pid = 0;
+                
+                if (pat == 0) {
+                    if (ly == 2) pid = 2;
+                    else if (ly == 3) pid = 3;
+                    else if (lx < 2) pid = 0;
+                    else pid = 1;
+                } else if (pat == 1) {
+                    if (ly < 2) {
+                        if (ly == 0 && lx < 3) pid = 0;
+                        else if (ly == 1 && lx == 0) pid = 0;
+                        else pid = 1;
+                    } else {
+                        if (ly == 2 && lx < 3) pid = 2;
+                        else if (ly == 3 && lx == 0) pid = 2;
+                        else pid = 3;
+                    }
+                } else if (pat == 2) {
+                    if (ly == 0) { if (lx < 3) pid=0; else pid=1; }
+                    else if (ly == 1) { if (lx == 0) pid=2; else if (lx == 1) pid=0; else pid=1; }
+                    else if (ly == 2) { if (lx < 2) pid=2; else if (lx == 2) pid=3; else pid=1; }
+                    else { if (lx == 0) pid=2; else pid=3; }
+                } else {
+                    if (ly < 2) { if (lx < 2) pid=0; else pid=1; }
+                    else { if (lx < 2) pid=2; else pid=3; }
+                }
+                
+                float global_id = float(cx) * 100.0 + float(cy) * 10.0 + float(pid);
+                float cid = mod(floor(fract(sin(global_id * 12.9898) * 43758.5) * 7.0), 7.0);
+                
+                return vec2(global_id, cid);
+            }
+
+            vec4 close_color(vec3 coords_geo, vec3 size_geo) {
+                vec2 uv = coords_geo.xy;
+                
+                if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+                    return vec4(0.0);
+                }
+
+                float p = niri_clamped_progress;
+                if (p < 0.01) {
+                    return texture2D(niri_tex, (niri_geo_to_tex * vec3(uv, 1.0)).st);
+                }
+
+                vec2 grid = vec2(16.0, 24.0);
+                float cx = floor(uv.x * grid.x);
+                vec4 out_color = vec4(0.0);
+
+                for (int i = 0; i < 24; i++) {
+                    float orig_y = float(i);
+                    vec2 info = get_piece_info(cx, orig_y);
+                    float global_id = info.x;
+                    float cid = info.y;
+                    
+                    float hash_val = fract(sin(global_id * 31.7) * 43758.5);
+                    float cy = floor(orig_y / 4.0);
+                    
+                    
+                    float drop_p = cy / 6.0;
+                    drop_p = clamp(drop_p * 0.7 + hash_val * 0.3, 0.0, 1.0);
+                    
+                    float fall_dist = max(0.0, p - drop_p) * 2.0;
+                    float block_y_start = (orig_y / grid.y) + fall_dist;
+                    float block_y_end = block_y_start + (1.0 / grid.y);
+                    
+                    if (uv.y >= block_y_start && uv.y < block_y_end) {
+                        float border = 0.06;
+                        vec2 cell_uv = vec2(fract(uv.x * grid.x), (uv.y - block_y_start) * grid.y);
+                        
+                        vec3 t_color;
+                        if (cid == 0.0) t_color = vec3(0.0, 0.8, 1.0);
+                        else if (cid == 1.0) t_color = vec3(0.1, 0.2, 1.0);
+                        else if (cid == 2.0) t_color = vec3(1.0, 0.5, 0.0);
+                        else if (cid == 3.0) t_color = vec3(1.0, 0.8, 0.0);
+                        else if (cid == 4.0) t_color = vec3(0.2, 0.9, 0.2);
+                        else if (cid == 5.0) t_color = vec3(0.6, 0.0, 0.8);
+                        else t_color = vec3(0.9, 0.1, 0.1);
+                        
+                        if (cell_uv.x < border*2.0 || cell_uv.y < border*2.0) t_color += 0.2;
+                        if (cell_uv.x > 1.0-border*2.0 || cell_uv.y > 1.0-border*2.0) t_color -= 0.2;
+                        
+                        vec4 real_color = texture2D(niri_tex, (niri_geo_to_tex * vec3(uv, 1.0)).st);
+                        
+                        if (p < drop_p) {
+                            float merge = smoothstep(0.0, 0.1, drop_p - p);
+                            out_color = mix(vec4(t_color, 1.0), real_color, merge);
+                        } else {
+                            out_color = vec4(t_color, 1.0);
+                        }
+                        break;
+                    }
+                }
+                
+                return out_color;
+            }
+        "
+    }
+}

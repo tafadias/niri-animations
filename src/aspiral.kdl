@@ -1,0 +1,110 @@
+animations {
+    window-open {
+        duration-ms 800
+        curve "ease-out-cubic"
+        custom-shader r"
+            vec4 open_color(vec3 coords_geo, vec3 size_geo) {
+                vec2 uv = coords_geo.xy;
+
+                float p = niri_clamped_progress;
+                vec2 center = vec2(0.5);
+                vec2 to_uv = uv - center;
+
+                float twist_rad = 6.28318 * (1.0 - p);
+                float current_amp = 5.0 * (1.0 - p);
+
+                mat2 rotation = mat2(cos(twist_rad), -sin(twist_rad),
+                                     sin(twist_rad),  cos(twist_rad));
+
+                vec2 sample_pos = center + (rotation * to_uv) / (1.0 + current_amp);
+
+                float gridSize = 450.0;
+                vec2 cell = floor(sample_pos * gridSize);
+                float h1 = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+                float h2 = fract(sin(dot(cell + 10.0, vec2(12.9898, 78.233))) * 43758.5453);
+
+                vec2 chaotic_sample = sample_pos + (vec2(h1, h2) - 0.5) * 0.05 * (1.0 - p);
+
+                
+                vec2 clamped = clamp(chaotic_sample, 0.0, 1.0);
+                vec3 texCoords = niri_geo_to_tex * vec3(clamped, 1.0);
+                vec4 tex_color = texture2D(niri_tex, texCoords.st);
+
+                float brightness = 1.0 + (1.0 - p) * (1.0 + h2 * 3.0);
+
+                
+                float dist = length(to_uv);
+                float radialFade = 1.0 - smoothstep(0.0, 0.8, dist);
+
+                vec4 final_color = vec4(tex_color.rgb * brightness,
+                                       tex_color.a * radialFade)
+                                   * smoothstep(0.0, 0.2, p);
+
+                
+                if (p > 0.8) {
+                    vec3 directTexCoords = niri_geo_to_tex * vec3(uv, 1.0);
+                    vec4 realColor = texture2D(niri_tex, directTexCoords.st);
+                    final_color = mix(final_color, realColor, smoothstep(0.8, 1.0, p));
+                }
+
+                return final_color;
+            }
+        "
+    }
+
+    window-close {
+        duration-ms 800
+        curve "ease-out-cubic"
+        custom-shader r"
+            vec4 close_color(vec3 coords_geo, vec3 size_geo) {
+                vec2 uv = coords_geo.xy;
+                float p = niri_clamped_progress;
+
+                if (p < 0.05) {
+                    vec3 directTexCoords = niri_geo_to_tex * vec3(uv, 1.0);
+                    return texture2D(niri_tex, directTexCoords.st);
+                }
+
+                vec2 center = vec2(0.5);
+                vec2 to_uv = uv - center;
+
+                float twist_rad = 6.28318 * p;
+                float current_amp = 5.0 * p;
+
+                mat2 rotation = mat2(cos(twist_rad), sin(twist_rad),
+                                    -sin(twist_rad), cos(twist_rad));
+
+                vec2 sample_pos = center + (rotation * to_uv) / (1.0 + current_amp);
+
+                float gridSize = 450.0;
+                vec2 cell = floor(sample_pos * gridSize);
+                float h1 = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+                float h2 = fract(sin(dot(cell + 10.0, vec2(12.9898, 78.233))) * 43758.5453);
+
+                vec2 chaotic_sample = sample_pos + (vec2(h1, h2) - 0.5) * 0.05 * p;
+
+                vec2 clamped = clamp(chaotic_sample, 0.0, 1.0);
+                vec3 texCoords = niri_geo_to_tex * vec3(clamped, 1.0);
+                vec4 tex_color = texture2D(niri_tex, texCoords.st);
+
+                float brightness = 1.0 + p * (1.0 + h2 * 3.0);
+
+                
+                float dist = length(to_uv);
+                float radialFade = 1.0 - smoothstep(0.0, 0.8, dist);
+
+                vec4 final_color = vec4(tex_color.rgb * brightness,
+                                       tex_color.a * radialFade)
+                                   * smoothstep(1.0, 0.8, p);
+
+                if (p < 0.2) {
+                    vec3 directTexCoords = niri_geo_to_tex * vec3(uv, 1.0);
+                    vec4 realColor = texture2D(niri_tex, directTexCoords.st);
+                    final_color = mix(final_color, realColor, smoothstep(0.2, 0.05, p));
+                }
+
+                return final_color;
+            }
+        "
+    }
+}

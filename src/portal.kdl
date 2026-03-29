@@ -1,0 +1,170 @@
+animations {
+    window-open {
+        duration-ms 300
+        curve "ease-out-cubic"
+        custom-shader r"
+            vec4 open_color(vec3 coords_geo, vec3 size_geo) {
+                vec2 uv = coords_geo.xy;
+                float p = niri_clamped_progress;
+
+                vec2 center = vec2(0.5);
+                vec2 to_uv = uv - center;
+                float dist = length(to_uv);
+
+                float angle = atan(to_uv.y, to_uv.x);
+                float swirl = angle + (1.5 * (1.0 - p)) / (dist + 0.2);
+
+                float radius = pow(dist, 0.9);
+                vec2 warped = vec2(cos(swirl), sin(swirl)) * radius;
+
+                float refractPower = 0.25 * (1.0 - p);
+                warped += to_uv * (-refractPower / (dist + 0.3));
+
+                vec2 sample_pos = center + warped;
+
+                vec2 depthShift = to_uv * 0.1 * (1.0 - dist) * (1.0 - p);
+
+                vec2 layer1 = clamp(sample_pos, 0.0, 1.0);
+                vec2 layer2 = clamp(sample_pos + depthShift, 0.0, 1.0);
+
+                vec3 tex1 = texture2D(niri_tex, (niri_geo_to_tex * vec3(layer1,1.0)).st).rgb;
+                vec3 tex2 = texture2D(niri_tex, (niri_geo_to_tex * vec3(layer2,1.0)).st).rgb;
+
+                vec3 color = mix(tex1, tex2, 0.5);
+
+                float chroma = 0.01 * (1.0 - p);
+                vec2 offset = normalize(to_uv + 0.0001) * chroma;
+
+                float r = texture2D(niri_tex, (niri_geo_to_tex * vec3(clamp(layer1 + offset,0.0,1.0),1.0)).st).r;
+                float b = texture2D(niri_tex, (niri_geo_to_tex * vec3(clamp(layer1 - offset,0.0,1.0),1.0)).st).b;
+
+                color.r = r;
+                color.b = b;
+
+                float edgeRing = smoothstep(0.45, 0.2, dist) * (1.0 - p);
+                vec3 portalGlow = vec3(0.3, 0.8, 1.5);
+
+                color += portalGlow * edgeRing * 2.5;
+
+                float core = exp(-dist * 8.0);
+                color *= mix(0.4, 1.0, core);
+
+                float edge = 0.02;
+
+                float softMask =
+                    smoothstep(0.0, edge, uv.x) *
+                    smoothstep(0.0, edge, uv.y) *
+                    smoothstep(1.0, 1.0 - edge, uv.x) *
+                    smoothstep(1.0, 1.0 - edge, uv.y);
+
+                float hardMask =
+                    step(0.0, uv.x) *
+                    step(0.0, uv.y) *
+                    step(uv.x, 1.0) *
+                    step(uv.y, 1.0);
+
+                float windowMask = softMask * hardMask;
+
+                float alpha = texture2D(niri_tex, (niri_geo_to_tex * vec3(uv,1.0)).st).a;
+
+                vec4 final_color = vec4(color, alpha * windowMask);
+
+                if (p > 0.85) {
+                    vec3 real = texture2D(niri_tex, (niri_geo_to_tex * vec3(uv,1.0)).st).rgb;
+                    final_color.rgb = mix(final_color.rgb, real, smoothstep(0.85,1.0,p));
+                }
+
+                return final_color;
+            }
+        "
+    }
+
+    window-close {
+        duration-ms 200
+        curve "ease-out-cubic"
+        custom-shader r"
+            vec4 close_color(vec3 coords_geo, vec3 size_geo) {
+                vec2 uv = coords_geo.xy;
+                float p = niri_clamped_progress;
+
+                if (p < 0.05) {
+                    return texture2D(niri_tex, (niri_geo_to_tex * vec3(uv,1.0)).st);
+                }
+
+                vec2 center = vec2(0.5);
+                vec2 to_uv = uv - center;
+                float dist = length(to_uv);
+
+                
+                float angle = atan(to_uv.y, to_uv.x);
+                float swirl = angle - (1.5 * p) / (dist + 0.2);
+
+                float radius = pow(dist, 1.1);
+                vec2 warped = vec2(cos(swirl), sin(swirl)) * radius;
+
+                
+                float refractPower = 0.25 * p;
+                warped += to_uv * (refractPower / (dist + 0.3));
+
+                vec2 sample_pos = center + warped;
+
+                
+                vec2 depthShift = to_uv * 0.12 * (1.0 - dist) * p;
+
+                vec2 layer1 = clamp(sample_pos, 0.0, 1.0);
+                vec2 layer2 = clamp(sample_pos + depthShift, 0.0, 1.0);
+
+                vec3 tex1 = texture2D(niri_tex, (niri_geo_to_tex * vec3(layer1,1.0)).st).rgb;
+                vec3 tex2 = texture2D(niri_tex, (niri_geo_to_tex * vec3(layer2,1.0)).st).rgb;
+
+                vec3 color = mix(tex1, tex2, 0.5);
+
+                float chroma = 0.015 * p;
+                vec2 offset = normalize(to_uv + 0.0001) * chroma;
+
+                float r = texture2D(niri_tex, (niri_geo_to_tex * vec3(clamp(layer1 + offset,0.0,1.0),1.0)).st).r;
+                float b = texture2D(niri_tex, (niri_geo_to_tex * vec3(clamp(layer1 - offset,0.0,1.0),1.0)).st).b;
+
+                color.r = r;
+                color.b = b;
+
+                
+                float edgeRing = smoothstep(0.4, 0.1, dist) * p;
+                vec3 portalGlow = vec3(0.3, 0.6, 1.8);
+
+                color += portalGlow * edgeRing * 3.0;
+
+                
+                float core = exp(-dist * 10.0);
+                color *= mix(1.0, 0.2, core * p);
+
+                float edge = 0.02;
+
+                float softMask =
+                    smoothstep(0.0, edge, uv.x) *
+                    smoothstep(0.0, edge, uv.y) *
+                    smoothstep(1.0, 1.0 - edge, uv.x) *
+                    smoothstep(1.0, 1.0 - edge, uv.y);
+
+                float hardMask =
+                    step(0.0, uv.x) *
+                    step(0.0, uv.y) *
+                    step(uv.x, 1.0) *
+                    step(uv.y, 1.0);
+
+                float windowMask = softMask * hardMask;
+
+                float alpha = texture2D(niri_tex, (niri_geo_to_tex * vec3(uv,1.0)).st).a;
+
+                vec4 final_color = vec4(color, alpha * windowMask);
+
+                if (p < 0.2) {
+                    vec4 real = texture2D(niri_tex, (niri_geo_to_tex * vec3(uv,1.0)).st);
+                    final_color = mix(final_color, real, smoothstep(0.2,0.05,p));
+                }
+
+                return final_color;
+            }
+        "
+    }
+}

@@ -1,0 +1,123 @@
+animations {
+    window-open {
+        duration-ms 600
+        curve "ease-out-cubic"
+        custom-shader r"
+            vec4 open_color(vec3 coords_geo, vec3 size_geo) {
+                float p = niri_clamped_progress;
+                vec2 uv = coords_geo.xy;
+                
+                vec3 directTex = niri_geo_to_tex * vec3(uv, 1.0);
+                vec4 realColor = texture2D(niri_tex, directTex.st);
+
+                
+                if (p > 0.95 && uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+                    return realColor;
+                }
+
+                float inv_p = 1.0 - p;
+                vec2 center = vec2(0.5);
+                float spread = 4.0; 
+                
+                vec2 scaled_uv = center + (uv - center) / (1.0 + inv_p * spread);
+                float gridSize = 60.0;
+                vec2 cell = floor(scaled_uv * gridSize);
+                
+                float h = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+                float h2 = fract(sin(dot(cell + 10.0, vec2(127.1, 311.7))) * 43758.5453);
+                
+                vec2 offset = vec2(h - 0.5, h2 - 0.5) * inv_p * 0.8;
+                vec2 samplePos = (cell + 0.5) / gridSize + offset;
+                
+                vec4 outColor = vec4(0.0);
+                
+                
+                
+                if (samplePos.x >= 0.0 && samplePos.x <= 1.0 && samplePos.y >= 0.0 && samplePos.y <= 1.0) {
+                    vec2 inCell = fract(scaled_uv * gridSize) - 0.5;
+                    float dist = length(inCell);
+                    float pRadius = 0.45 * p; 
+                    
+                    if (dist < pRadius) {
+                        vec3 texCoords = niri_geo_to_tex * vec3(samplePos, 1.0);
+                        vec4 pColor = texture2D(niri_tex, texCoords.st);
+                        
+                        
+                        vec3 spark = vec3(0.2, 0.8, 1.0) * (1.0 - p) * 2.0;
+                        
+                        float alpha = smoothstep(pRadius, pRadius*0.8, dist) * p;
+                        outColor = vec4(pColor.rgb + spark, pColor.a) * alpha;
+                    }
+                }
+                
+                
+                if (p > 0.7 && uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+                    float merge = smoothstep(0.7, 0.95, p);
+                    outColor = mix(outColor, realColor * p, merge);
+                }
+                
+                return outColor;
+            }
+        "
+    }
+
+    window-close {
+        duration-ms 600
+        curve "ease-out-cubic"
+        custom-shader r"
+            vec4 close_color(vec3 coords_geo, vec3 size_geo) {
+                float p = niri_clamped_progress;
+                vec2 uv = coords_geo.xy;
+                
+                vec3 directTex = niri_geo_to_tex * vec3(uv, 1.0);
+                vec4 realColor = texture2D(niri_tex, directTex.st);
+
+                
+                if (p < 0.05 && uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+                    return realColor;
+                }
+
+                vec2 center = vec2(0.5);
+                float spread = 4.0; 
+                
+                vec2 scaled_uv = center + (uv - center) / (1.0 + p * spread);
+                float gridSize = 60.0;
+                vec2 cell = floor(scaled_uv * gridSize);
+                
+                float h = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+                float h2 = fract(sin(dot(cell + 10.0, vec2(127.1, 311.7))) * 43758.5453);
+                
+                vec2 offset = vec2(h - 0.5, h2 - 0.5) * p * 0.8;
+                vec2 samplePos = (cell + 0.5) / gridSize + offset;
+                
+                vec4 outColor = vec4(0.0);
+                
+                
+                if (samplePos.x >= 0.0 && samplePos.x <= 1.0 && samplePos.y >= 0.0 && samplePos.y <= 1.0) {
+                    vec2 inCell = fract(scaled_uv * gridSize) - 0.5;
+                    float dist = length(inCell);
+                    float pRadius = 0.45 * (1.0 - p); 
+                    
+                    if (dist < pRadius) {
+                        vec3 texCoords = niri_geo_to_tex * vec3(samplePos, 1.0);
+                        vec4 pColor = texture2D(niri_tex, texCoords.st);
+                        
+                        
+                        vec3 ember = vec3(1.0, 0.4, 0.1) * p * 2.0;
+                        
+                        float alpha = smoothstep(pRadius, pRadius*0.8, dist) * (1.0 - p);
+                        outColor = vec4(pColor.rgb + ember, pColor.a) * alpha;
+                    }
+                }
+                
+                
+                if (p < 0.3 && uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+                    float merge = smoothstep(0.3, 0.05, p);
+                    outColor = mix(outColor, realColor * (1.0 - p), merge);
+                }
+                
+                return outColor;
+            }
+        "
+    }
+}

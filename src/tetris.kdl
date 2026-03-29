@@ -1,0 +1,192 @@
+animations {
+    window-open {
+        duration-ms 1200
+        curve "ease-out-cubic"
+        custom-shader r"
+            vec4 open_color(vec3 coords_geo, vec3 size_geo) {
+                vec2 uv = coords_geo.xy;
+                
+                
+                if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+                    return vec4(0.0);
+                }
+
+                float p = niri_clamped_progress;
+                if (p > 0.99) {
+                    return texture2D(niri_tex, (niri_geo_to_tex * vec3(uv, 1.0)).st);
+                }
+
+                vec2 grid = vec2(12.0, 20.0);
+                float col = floor(uv.x * grid.x);
+                float col_hash = fract(sin(col * 12.9898) * 43758.5453);
+                
+                vec4 out_color = vec4(0.0);
+
+                
+                for (int i = 0; i < 20; i++) {
+                    float row = float(i);
+                    
+                    
+                    float target_p = 1.0 - (row / grid.y);
+                    target_p = clamp(target_p * 0.8 + col_hash * 0.2, 0.0, 1.0);
+                    
+                    
+                    float fall_dist = max(0.0, target_p - p) * 2.5;
+                    float block_y_start = (row / grid.y) - fall_dist;
+                    float block_y_end = block_y_start + (1.0 / grid.y);
+                    
+                    if (uv.y >= block_y_start && uv.y < block_y_end) {
+                        vec2 cell_uv = vec2(fract(uv.x * grid.x), (uv.y - block_y_start) * grid.y);
+                        float border = 0.06;
+                        
+                        
+                        float block_mask = step(border, cell_uv.x) * step(cell_uv.x, 1.0 - border) * step(border, cell_uv.y) * step(cell_uv.y, 1.0 - border);
+                        
+                        if (block_mask > 0.0) {
+                            float h = fract(sin(dot(vec2(col, row), vec2(127.1, 311.7))) * 43758.5453);
+                            vec3 t_color;
+                            if (h < 0.14) t_color = vec3(0.0, 0.8, 1.0);
+                            else if (h < 0.28) t_color = vec3(0.1, 0.2, 1.0);
+                            else if (h < 0.42) t_color = vec3(1.0, 0.5, 0.0);
+                            else if (h < 0.57) t_color = vec3(1.0, 0.8, 0.0);
+                            else if (h < 0.71) t_color = vec3(0.2, 0.9, 0.2);
+                            else if (h < 0.85) t_color = vec3(0.6, 0.0, 0.8);
+                            else t_color = vec3(0.9, 0.1, 0.1);
+                            
+                            
+                            if (cell_uv.x < border*2.0 || cell_uv.y < border*2.0) t_color += 0.15;
+                            if (cell_uv.x > 1.0-border*2.0 || cell_uv.y > 1.0-border*2.0) t_color -= 0.15;
+                            
+                            vec3 orig_coords = vec3(uv.x, (row + cell_uv.y) / grid.y, 1.0);
+                            vec4 real_color = texture2D(niri_tex, (niri_geo_to_tex * orig_coords).st);
+                            
+                            if (p > target_p) {
+                                float merge = smoothstep(0.0, 0.15, p - target_p);
+                                out_color = mix(vec4(t_color, 1.0), real_color, merge);
+                            } else {
+                                out_color = vec4(t_color, 1.0);
+                            }
+                            break;
+                        }
+                    }
+                }
+                
+                
+                if (out_color.a == 0.0) {
+                    float orig_row = floor(uv.y * grid.y);
+                    float target_p = 1.0 - (orig_row / grid.y);
+                    target_p = clamp(target_p * 0.8 + col_hash * 0.2, 0.0, 1.0);
+                    float fall_dist = max(0.0, target_p - p) * 2.5;
+                    
+                    if (fall_dist > 0.0) {
+                        float h = fract(sin(dot(vec2(col, orig_row), vec2(127.1, 311.7))) * 43758.5453);
+                        vec3 t_color;
+                        if (h < 0.14) t_color = vec3(0.0, 0.8, 1.0);
+                        else if (h < 0.28) t_color = vec3(0.1, 0.2, 1.0);
+                        else if (h < 0.42) t_color = vec3(1.0, 0.5, 0.0);
+                        else t_color = vec3(0.9, 0.1, 0.1);
+                        
+                        float trail = exp(-abs(uv.y - ((orig_row/grid.y) - fall_dist)) * 5.0) * 0.4;
+                        out_color = vec4(t_color * trail, trail);
+                    }
+                }
+
+                return out_color;
+            }
+        "
+    }
+
+    window-close {
+        duration-ms 1200
+        curve "ease-out-cubic"
+        custom-shader r"
+            vec4 close_color(vec3 coords_geo, vec3 size_geo) {
+                vec2 uv = coords_geo.xy;
+                
+                
+                if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+                    return vec4(0.0);
+                }
+
+                float p = niri_clamped_progress;
+                if (p < 0.01) {
+                    return texture2D(niri_tex, (niri_geo_to_tex * vec3(uv, 1.0)).st);
+                }
+
+                vec2 grid = vec2(12.0, 20.0);
+                float col = floor(uv.x * grid.x);
+                float col_hash = fract(sin(col * 12.9898) * 43758.5453);
+                
+                vec4 out_color = vec4(0.0);
+
+                
+                for (int i = 0; i < 20; i++) {
+                    float row = float(i);
+                    
+                    
+                    float drop_p = (row / grid.y);
+                    drop_p = drop_p * 0.8 + col_hash * 0.2;
+                    
+                    
+                    float fall_dist = max(0.0, p - drop_p) * 2.5;
+                    float block_y_start = (row / grid.y) + fall_dist;
+                    float block_y_end = block_y_start + (1.0 / grid.y);
+                    
+                    if (uv.y >= block_y_start && uv.y < block_y_end) {
+                        vec2 cell_uv = vec2(fract(uv.x * grid.x), (uv.y - block_y_start) * grid.y);
+                        float border = 0.06;
+                        
+                        float block_mask = step(border, cell_uv.x) * step(cell_uv.x, 1.0 - border) * step(border, cell_uv.y) * step(cell_uv.y, 1.0 - border);
+                        
+                        if (block_mask > 0.0) {
+                            float h = fract(sin(dot(vec2(col, row), vec2(127.1, 311.7))) * 43758.5453);
+                            vec3 t_color;
+                            if (h < 0.14) t_color = vec3(0.0, 0.8, 1.0);
+                            else if (h < 0.28) t_color = vec3(0.1, 0.2, 1.0);
+                            else if (h < 0.42) t_color = vec3(1.0, 0.5, 0.0);
+                            else if (h < 0.57) t_color = vec3(1.0, 0.8, 0.0);
+                            else if (h < 0.71) t_color = vec3(0.2, 0.9, 0.2);
+                            else if (h < 0.85) t_color = vec3(0.6, 0.0, 0.8);
+                            else t_color = vec3(0.9, 0.1, 0.1);
+                            
+                            if (cell_uv.x < border*2.0 || cell_uv.y < border*2.0) t_color += 0.15;
+                            if (cell_uv.x > 1.0-border*2.0 || cell_uv.y > 1.0-border*2.0) t_color -= 0.15;
+                            
+                            vec3 orig_coords = vec3(uv.x, (row + cell_uv.y) / grid.y, 1.0);
+                            vec4 real_color = texture2D(niri_tex, (niri_geo_to_tex * orig_coords).st);
+                            
+                            if (p < drop_p) {
+                                float merge = smoothstep(0.0, 0.15, drop_p - p);
+                                out_color = mix(vec4(t_color, 1.0), real_color, merge);
+                            } else {
+                                out_color = vec4(t_color, 1.0);
+                            }
+                            break;
+                        }
+                    }
+                }
+                
+                
+                if (out_color.a == 0.0) {
+                    float orig_row = floor(uv.y * grid.y);
+                    float drop_p = (orig_row / grid.y) * 0.8 + col_hash * 0.2;
+                    float fall_dist = max(0.0, p - drop_p) * 2.5;
+                    
+                    if (fall_dist > 0.0) {
+                        float h = fract(sin(dot(vec2(col, orig_row), vec2(127.1, 311.7))) * 43758.5453);
+                        vec3 t_color;
+                        if (h < 0.14) t_color = vec3(0.0, 0.8, 1.0);
+                        else if (h < 0.28) t_color = vec3(0.1, 0.2, 1.0);
+                        else if (h < 0.42) t_color = vec3(1.0, 0.5, 0.0);
+                        else t_color = vec3(0.9, 0.1, 0.1);
+                        
+                        float trail = exp(-abs(uv.y - ((orig_row/grid.y) + fall_dist)) * 5.0) * 0.4;
+                        out_color = vec4(t_color * trail, trail);
+                    }
+                }
+
+                return out_color;
+            }
+        "
+    }
+}
